@@ -1,3 +1,4 @@
+import { formatPassageHtml } from '../../../utils/passageFormatting';
 import { normalizePassageText, sanitizePassageHtml, hasHtmlOrEntities, sanitizeInlineHtml } from '../../../utils/examUtils';
 import { getFullMediaUrl } from '../../../utils/mediaUtils';
 
@@ -60,7 +61,7 @@ export function ReadingComprehension({
         <div className="p-5 bg-white rounded-xl border-3 border-blue-200 shadow-md">
           <div
             className="text-gray-700 text-lg leading-relaxed whitespace-pre-wrap"
-            dangerouslySetInnerHTML={{ __html: sanitizePassageHtml(normalizePassageText(passage)) }}
+            dangerouslySetInnerHTML={{ __html: formatPassageHtml(passage) }}
           />
         </div>
       )}

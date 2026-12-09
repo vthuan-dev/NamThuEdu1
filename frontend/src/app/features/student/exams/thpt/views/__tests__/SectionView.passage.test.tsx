@@ -5,6 +5,18 @@ import { SectionView } from '../SectionView';
 import type { ThptSection } from '../../types';
 
 describe('SectionView — PassageBox clean rendering', () => {
+  it('keeps teacher bold and underline in taking and review modes', () => {
+    for (const mode of ['taking', 'review'] as const) {
+      const { container, unmount } = render(
+        <SectionView
+          section={{ ...sectionWithDirtyPassage, passage: '<p>Read <b><u>these words</u></b> [A].</p>' }}
+          answers={{}} onAnswerChange={() => {}} mode={mode} submissionId={321}
+        />,
+      );
+      expect(container.querySelector('b u')?.textContent).toBe('these words');
+      unmount();
+    }
+  });
   const dirtyPassage =
     '&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;Once upon a time in Creativityville, Lily loved DIY.&nbsp;' +
     '<div>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; Lily was keen to get started. [A] She made bracelets.&nbsp;</div>';

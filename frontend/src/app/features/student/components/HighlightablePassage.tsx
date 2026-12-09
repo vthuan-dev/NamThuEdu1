@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { Highlighter, Palette, Check } from 'lucide-react';
 import type { TextHighlight, HighlightColor } from '../../../../hooks/exam/useTextHighlight';
-import { normalizePassageText } from '../../../../utils/examUtils';
+import { formatPassageHtml } from '../../../../utils/passageFormatting';
 
 interface HighlightablePassageProps {
   html: string;
@@ -201,54 +201,7 @@ export function HighlightablePassage({
 
   // Chuẩn hóa và render highlight trên đoạn văn
   const highlightedHtml = useMemo(() => {
-    const cleanText = normalizePassageText(html);
-
-    if (!enabled || highlights.length === 0) {
-      return escapeHtml(cleanText);
-    }
-
-    // Sắp xếp highlight theo startOffset
-    const sorted = [...highlights].sort((a, b) => a.startOffset - b.startOffset);
-
-    // Ghép và lọc tránh trùng lặp đè lên nhau gây nhân đôi chữ
-    const ranges: Array<{ start: number; end: number; id: string; color: string }> = [];
-    for (const hl of sorted) {
-      if (hl.startOffset >= cleanText.length || hl.endOffset <= hl.startOffset) continue;
-      const start = Math.max(0, hl.startOffset);
-      const end = Math.min(cleanText.length, hl.endOffset);
-
-      if (ranges.length === 0) {
-        ranges.push({ start, end, id: hl.id, color: hl.color });
-      } else {
-        const prev = ranges[ranges.length - 1];
-        if (start < prev.end) {
-          if (end > prev.end) {
-            ranges.push({ start: prev.end, end, id: hl.id, color: hl.color });
-          }
-        } else {
-          ranges.push({ start, end, id: hl.id, color: hl.color });
-        }
-      }
-    }
-
-    if (ranges.length === 0) return escapeHtml(cleanText);
-
-    let result = '';
-    let lastIndex = 0;
-
-    ranges.forEach(range => {
-      if (range.start > lastIndex) {
-        result += escapeHtml(cleanText.substring(lastIndex, range.start));
-      }
-      result += `<mark class="highlight-mark cursor-pointer transition-opacity hover:opacity-75 select-text" style="background-color: ${range.color}; padding: 2px 1px; border-radius: 3px;" data-highlight-id="${range.id}" title="Chạm/Click để xóa highlight">${escapeHtml(cleanText.substring(range.start, range.end))}</mark>`;
-      lastIndex = range.end;
-    });
-
-    if (lastIndex < cleanText.length) {
-      result += escapeHtml(cleanText.substring(lastIndex));
-    }
-
-    return result;
+    return formatPassageHtml(html, enabled ? highlights : []);
   }, [html, highlights, enabled]);
 
   return (

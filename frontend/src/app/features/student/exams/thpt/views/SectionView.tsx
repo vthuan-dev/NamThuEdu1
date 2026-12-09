@@ -1,3 +1,4 @@
+import { formatPassageHtml } from '../../../../../../utils/passageFormatting';
 import { useMemo, useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { CheckCircle2, XCircle, Headphones, Mic, Sparkles, Loader2, FileText, PenLine, Highlighter, Trash2 } from 'lucide-react';
 import type { ThptAnswers, ThptSection, ViewMode } from '../types';
@@ -1619,12 +1620,12 @@ function hashId(s: string | number): number {
   return Math.abs(h);
 }
 
-const MARKER_RE = /\[([ABCD])\]/g;
+
 
 // Bài đọc có thể bôi đen (highlight) để học viên ghi chú — tái dùng hook
 // useTextHighlight (lưu localStorage, tự khôi phục qua F5) giống IELTS Reading.
-// Vẫn giữ marker [A][B] cho dạng reading_mixed; text render dạng plain (escape)
-// nên không hỗ trợ HTML trong passage — đổi lấy tính chính xác của offset highlight.
+// Giữ marker và định dạng của giáo viên, tính offset theo text hiển thị.
+
 function PassageBox({
   text,
   markers,
@@ -1647,7 +1648,7 @@ function PassageBox({
 
   // Chuẩn hóa bài đọc: gỡ thẻ HTML (<div>, <br>...), chuyển thành \n\n để giữ đoạn,
   // và giải mã thực thể (&nbsp; -> space) để không rò rỉ mã HTML ra màn hình.
-  const cleanText = useMemo(() => normalizePassageText(text), [text]);
+
 
   const [toolbar, setToolbar] = useState<
     { top: number; left: number; text: string; start: number; end: number } | null
@@ -1746,81 +1747,10 @@ function PassageBox({
     applyHighlightWithColor(hl.selectedColor);
   }, [applyHighlightWithColor, hl.selectedColor]);
 
-  // Render text: chèn xen kẽ các đoạn highlight + marker [A].
-  const content = useMemo(() => {
-    const sorted = [...hl.highlights]
-      .filter((h) => h.startOffset < cleanText.length && h.endOffset <= cleanText.length && h.startOffset < h.endOffset)
-      .sort((a, b) => a.startOffset - b.startOffset);
-
-    // Ghép và lọc tránh trùng lặp đè lên nhau gây nhân đôi text
-    const nonOverlappingRanges: Array<{ startOffset: number; endOffset: number; id: string; color: string }> = [];
-    for (const r of sorted) {
-      if (r.startOffset >= cleanText.length || r.endOffset <= r.startOffset) continue;
-      const start = Math.max(0, r.startOffset);
-      const end = Math.min(cleanText.length, r.endOffset);
-
-      if (nonOverlappingRanges.length === 0) {
-        nonOverlappingRanges.push({ startOffset: start, endOffset: end, id: r.id, color: r.color });
-      } else {
-        const prev = nonOverlappingRanges[nonOverlappingRanges.length - 1];
-        if (start < prev.endOffset) {
-          if (end > prev.endOffset) {
-            nonOverlappingRanges.push({ startOffset: prev.endOffset, endOffset: end, id: r.id, color: r.color });
-          }
-        } else {
-          nonOverlappingRanges.push({ startOffset: start, endOffset: end, id: r.id, color: r.color });
-        }
-      }
-    }
-
-    type Seg = { text: string; hlId?: string; color?: string };
-    const segs: Seg[] = [];
-    let last = 0;
-    for (const r of nonOverlappingRanges) {
-      if (r.startOffset > last) segs.push({ text: cleanText.slice(last, r.startOffset) });
-      segs.push({ text: cleanText.slice(r.startOffset, r.endOffset), hlId: r.id, color: r.color });
-      last = r.endOffset;
-    }
-    if (last < cleanText.length) segs.push({ text: cleanText.slice(last) });
-
-    const renderPlain = (str: string, keyBase: string): ReactNode[] => {
-      if (!markers) return [<span key={keyBase} className="whitespace-pre-wrap">{str}</span>];
-      const nodes: ReactNode[] = [];
-      const re = new RegExp(MARKER_RE.source, 'g');
-      let li = 0;
-      let idx = 0;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(str)) !== null) {
-        if (m.index > li) nodes.push(<span key={`${keyBase}-t${idx}`} className="whitespace-pre-wrap">{str.slice(li, m.index)}</span>);
-        nodes.push(
-          <span key={`${keyBase}-m${idx}`} className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-teal-100 text-teal-700 text-xs font-bold mx-0.5 align-middle">
-            [{m[1]}]
-          </span>
-        );
-        li = m.index + m[0].length;
-        idx++;
-      }
-      if (li < str.length) nodes.push(<span key={`${keyBase}-t${idx}`} className="whitespace-pre-wrap">{str.slice(li)}</span>);
-      return nodes;
-    };
-
-    return segs.map((s, i) =>
-      s.hlId ? (
-        <mark
-          key={`h${i}`}
-          data-hid={s.hlId}
-          onClick={() => { if (enabled && window.confirm('Xóa highlight này?')) hl.removeHighlight(s.hlId!); }}
-          style={{ backgroundColor: s.color, borderRadius: 3, padding: '1px 0', cursor: enabled ? 'pointer' : 'default' }}
-          title={enabled ? 'Click để xóa highlight' : undefined}
-        >
-          {renderPlain(s.text, `h${i}`)}
-        </mark>
-      ) : (
-        <span key={`s${i}`}>{renderPlain(s.text, `s${i}`)}</span>
-      )
-    );
-  }, [cleanText, markers, hl.highlights, enabled, hl]);
-
+  const content = useMemo(
+    () => formatPassageHtml(text, hl.highlights, markers),
+    [text, markers, hl.highlights],
+  );
   return (
     <article className="rounded-2xl bg-white border border-slate-200 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1907,7 +1837,10 @@ function PassageBox({
         className="text-[15px] text-slate-800 font-normal leading-relaxed select-text"
         style={{ userSelect: enabled ? 'text' : 'none' }}
       >
-        {content}
+        <span dangerouslySetInnerHTML={{ __html: content }} onClick={(event) => {
+          const mark = (event.target as HTMLElement).closest<HTMLElement>("[data-hid]");
+          if (enabled && mark?.dataset.hid && window.confirm("Xóa highlight này?")) hl.removeHighlight(mark.dataset.hid);
+        }} />
       </div>
 
       {toolbar && (
@@ -2206,4 +2139,3 @@ function WritingResultCard({
     </article>
   );
 }
-
