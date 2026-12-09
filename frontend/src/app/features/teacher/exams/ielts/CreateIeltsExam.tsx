@@ -956,16 +956,47 @@ export function validateIeltsSkillData(skill: IeltsSkill, data: any): Validation
       // Gom các câu thiếu nội dung / thiếu đáp án thành 1 issue
       const missingText: number[] = [];
       const missingMcqOptions: number[] = [];
+      const missingMatchingChoices: number[] = [];
       const missingAnswer: number[] = [];
+      let hasImageCompletionWithoutImage = false;
+
+      const hasSecImage = !!sec.taskImage || qs.some((otherQ: any) => otherQ.taskImage && String(otherQ.taskImage).trim());
       qs.forEach((q: any) => {
-        if (!q.questionText?.trim()) missingText.push(q.questionNumber);
+        const type = String(q.questionType || "").replace(/_/g, "-");
+        const isImgComp = type === "image-completion" || type === "plan-map-diagram";
+        const isFollower = q.isFollower || q.isGroupedMcqFollower;
+        const hasImageForQuestion = isImgComp || !!q.taskImage || hasSecImage;
+
+        // Image-completion / có ảnh chung lấy đề bài từ ảnh, follower lấy đề bài từ câu lead -> không bắt buộc questionText
+        if (!hasImageForQuestion && !isFollower && !q.questionText?.trim()) {
+          missingText.push(q.questionNumber);
+        }
+
+        if (isImgComp) {
+          const hasImage = !!q.taskImage || hasSecImage;
+          if (!hasImage) hasImageCompletionWithoutImage = true;
+        }
+
         if (q.questionType === "multiple-choice") {
           const opts = q.options || {};
           const filled = Object.values(opts).filter((v: any) => v && String(v).trim()).length;
           if (filled < 2) missingMcqOptions.push(q.questionNumber);
         }
+        if ((q.questionType || "").includes("matching")) {
+          const opts = q.options || {};
+          const filled = Object.values(opts).filter((v: any) => v && String(v).trim()).length;
+          if (filled < 2) missingMatchingChoices.push(q.questionNumber);
+        }
         if (!q.correctAnswer || !String(q.correctAnswer).trim()) missingAnswer.push(q.questionNumber);
       });
+
+      if (hasImageCompletionWithoutImage) {
+        issues.push({
+          severity: "error",
+          location: loc,
+          message: "Dạng câu hỏi Image/Table chưa tải lên ảnh đề bài",
+        });
+      }
       if (missingText.length) {
         issues.push({
           severity: "error",
@@ -978,6 +1009,13 @@ export function validateIeltsSkillData(skill: IeltsSkill, data: any): Validation
           severity: "error",
           location: loc,
           message: `${missingMcqOptions.length} câu MCQ thiếu đáp án (cần ≥ 2 lựa chọn) — Câu ${formatRanges(missingMcqOptions)}`,
+        });
+      }
+      if (missingMatchingChoices.length) {
+        issues.push({
+          severity: "warning",
+          location: loc,
+          message: `${missingMatchingChoices.length} câu Matching chưa có đủ danh sách lựa chọn (Câu ${formatRanges(missingMatchingChoices)})`,
         });
       }
       if (missingAnswer.length) {
@@ -1035,8 +1073,9 @@ export function validateIeltsSkillData(skill: IeltsSkill, data: any): Validation
         "matching-sentence-endings",
       ];
       qs.forEach((q: any) => {
-        if (!q.questionText?.trim()) missingText.push(q.questionNumber);
-        if (!q.correctAnswer || !String(q.correctAnswer).trim()) missingAnswer.push(q.questionNumber);
+        const isDiagram = q.questionType === "diagram-labelling" || q.questionType === "diagram_labelling";
+        const isFollower = q.isFollower || q.isGroupedMcqFollower;
+        if (!isDiagram && !isFollower && !q.questionText?.trim()) missingText.push(q.questionNumber);
         // Matching: cần định nghĩa danh sách lựa chọn dùng chung (ít nhất 2 mục có nội dung)
         if (matchingSet.includes(q.questionType)) {
           const filled = Object.values(q.options || {}).filter(
