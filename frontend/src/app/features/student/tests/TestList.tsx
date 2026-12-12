@@ -46,7 +46,7 @@ import {
 import { studentApi } from "../../../../services/studentApi";
 import { getAuthUser } from "../../../../utils/authStorage";
 import { getSkillColor, getSkillIcon } from "../../../../utils/skillHelpers";
-import { isWithinLastHours } from "@/utils/dateUtils";
+import { isWithinLastHours, parseVNDate } from "@/utils/dateUtils";
 
 type TestStatus = 'all' | 'pending' | 'in_progress' | 'completed' | 'overdue';
 type TestType = 'all' | 'IELTS' | 'VSTEP' | 'TOEIC';
@@ -80,10 +80,25 @@ function mergeVstepIntoSingleTest(items: any[]) {
   return items;
 }
 
+function hasPassedDeadline(test: { deadline?: string | null }): boolean {
+  const deadline = parseVNDate(test.deadline);
+  return deadline !== null && deadline.getTime() < Date.now();
+}
+
 function isOverdue(test: any): boolean {
-  if (!test.deadline) return false;
-  if (test.status === 'completed') return false;
-  return new Date(test.deadline) < new Date();
+  return test.status !== 'completed' && hasPassedDeadline(test);
+}
+
+function canRetake(test: any): boolean {
+  return test.status === 'completed'
+    && !!test.assignment_id
+    && !hasPassedDeadline(test)
+    && Number(test.attempts_used) < Number(test.attempts_allowed);
+}
+
+function canStartOrContinue(test: any): boolean {
+  return !hasPassedDeadline(test)
+    && (test.status === 'in_progress' || Number(test.attempts_used) < Number(test.attempts_allowed));
 }
 
 /** Đề vừa được giáo viên giao trong 1 giờ gần đây. */
@@ -378,11 +393,13 @@ export function TestList() {
             <div className="flex items-center gap-1 p-1 rounded-xl flex-shrink-0"
               style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)" }}>
               <button onClick={() => setViewMode('grid')}
+                aria-label="Dạng thẻ" aria-pressed={viewMode === 'grid'}
                 className="p-2.5 rounded-lg transition-all"
                 style={{ background: viewMode === 'grid' ? "rgba(255,255,255,0.25)" : "transparent", color: "#fff" }}>
                 <Grid3x3 className="w-4 h-4" />
               </button>
               <button onClick={() => setViewMode('list')}
+                aria-label="Dạng danh sách" aria-pressed={viewMode === 'list'}
                 className="p-2.5 rounded-lg transition-all"
                 style={{ background: viewMode === 'list' ? "rgba(255,255,255,0.25)" : "transparent", color: "#fff" }}>
                 <List className="w-4 h-4" />
@@ -554,7 +571,7 @@ export function TestList() {
               const color = formatMeta.color;
               const isUrgent = test.is_urgent;
               const testIsOverdue = isOverdue(test);
-              const canStart = !testIsOverdue && test.attempts_used < test.attempts_allowed;
+              const canStart = canStartOrContinue(test);
               const isCompleted = test.status === 'completed';
               const progress = test.attempts_allowed > 0 ? (test.attempts_used / test.attempts_allowed) * 100 : 0;
               const overdueDays = testIsOverdue && test.deadline ? getOverdueDays(test.deadline) : 0;
@@ -782,7 +799,7 @@ export function TestList() {
                           <RotateCcw className="w-3 h-3" />
                           {attemptsLeft > 0
                             ? `Còn ${attemptsLeft}/${test.attempts_allowed} lượt`
-                            : 'Hết lượt'}
+                            : test.status === 'in_progress' ? 'Đang làm lượt cuối' : 'Hết lượt'}
                         </span>
                       </div>
 
@@ -796,15 +813,24 @@ export function TestList() {
                     </div>
 
                     {/* ── CTA ── */}
-                    <div className="px-5 pb-5">
+                    <div className="px-5 pb-5 space-y-2">
                       {isCompleted ? (
-                        <Link to={resultUrlFor(test)}
+                        <>
+                         <Link to={resultUrlFor(test)}
                           className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl font-bold text-sm transition-all duration-200 group-hover:gap-3"
                           style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', color: '#fff', boxShadow: '0 4px 14px #10B98145' }}>
                           <CheckCircle className="w-4 h-4" />
                           Xem kết quả
                           <ChevronRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                        </Link>
+                         </Link>
+                         {canRetake(test) && (
+                           <Link to={`${BASE}/phong-cho/${test.assignment_id}`}
+                             className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50">
+                             <RotateCcw className="h-4 w-4" />
+                             Làm lại
+                           </Link>
+                         )}
+                        </>
                       ) : canStart ? (
                         <Link to={`${BASE}/phong-cho/${test.assignment_id}`}
                           className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl font-bold text-sm text-white transition-all duration-200 group-hover:gap-3"
@@ -834,7 +860,7 @@ export function TestList() {
               const color = formatMeta.color;
               const isUrgent = test.is_urgent;
               const testIsOverdue = isOverdue(test);
-              const canStart = !testIsOverdue && test.attempts_used < test.attempts_allowed;
+              const canStart = canStartOrContinue(test);
               const isCompleted = test.status === 'completed';
               const progress = test.attempts_allowed > 0 ? (test.attempts_used / test.attempts_allowed) * 100 : 0;
 
@@ -936,14 +962,23 @@ export function TestList() {
                     </div>
 
                     {/* Action Button */}
-                    <div className="flex-shrink-0">
+                    <div className="flex-shrink-0 space-y-2">
                       {isCompleted ? (
-                        <Link to={resultUrlFor(test)}
+                        <>
+                         <Link to={resultUrlFor(test)}
                               className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold transition-all hover:scale-105"
                               style={{ background: "#F0FDF4", color: "#16A34A" }}>
                            <CheckCircle className="w-5 h-5" />
                            Xem kết quả
-                        </Link>
+                         </Link>
+                         {canRetake(test) && (
+                           <Link to={`${BASE}/phong-cho/${test.assignment_id}`}
+                             className="flex items-center justify-center gap-2 rounded-xl border border-violet-200 px-5 py-3 font-bold text-violet-700 hover:bg-violet-50">
+                             <RotateCcw className="h-4 w-4" />
+                             Làm lại
+                           </Link>
+                         )}
+                        </>
                       ) : testIsOverdue ? (
                         <div className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold cursor-not-allowed"
                               style={{ background: "#FEE2E2", color: "#B91C1C", border: "1px solid #FECACA" }}>

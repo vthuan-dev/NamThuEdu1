@@ -2100,6 +2100,8 @@ class StudentTestController extends Controller
         if (!$includeExpired) {
             $query->where(function ($q) {
                 $q->whereNull('taDeadline')->orWhere('taDeadline', '>=', now());
+            })->where(function ($q) {
+                $q->whereNull('taStart_time')->orWhere('taStart_time', '<=', now());
             });
         }
 
@@ -3906,8 +3908,20 @@ class StudentTestController extends Controller
             ->first();
 
         if ($existing && $request->boolean('fresh')) {
-            app(\App\Services\ExamAutoSubmitService::class)
+            if ($existing->assignment_id) {
+                $limit = (int) TestAssignment::where('taId', $existing->assignment_id)->value('taMax_attempt');
+                $used = Submission::where('user_id', $user->uId)
+                    ->where('exam_id', $examId)
+                    ->where('assignment_id', $existing->assignment_id)->count();
+                if ($limit > 0 && $used >= $limit) {
+                    return response()->json(['status' => 'error', 'message' => 'Bạn đã hết lượt bắt đầu mới. Vui lòng tiếp tục bài đang làm.'], 403);
+                }
+            }
+            $restart = app(\App\Services\ExamAutoSubmitService::class)
                 ->autoSubmit($existing, \App\Services\ExamAutoSubmitService::REASON_RESTART);
+            if (!$restart['ok']) {
+                return response()->json(['status' => 'error', 'message' => $restart['message'] ?? 'Không thể kết thúc phiên cũ.'], 500);
+            }
             $existing = null;
         }
 

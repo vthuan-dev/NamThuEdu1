@@ -18,6 +18,11 @@ const exam = (
 ) => ({ examId, attemptsUsed, attemptsAllowed, label });
 
 describe('hideSupersededExhausted', () => {
+  it('keeps an in-progress last attempt visible beside another assignment', () => {
+    const active = { ...exam(7, 1, 1, 'active'), status: 'in_progress' };
+    expect(hideSupersededExhausted([active, exam(7, 0, 1, 'new')]).map(e => e.label))
+      .toEqual(['active', 'new']);
+  });
   /** Đây chính là tình huống người dùng hỏi. */
   it('ẩn bản cũ hết lượt khi cùng đề có bản mới còn lượt', () => {
     const result = hideSupersededExhausted([

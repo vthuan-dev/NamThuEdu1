@@ -137,8 +137,8 @@ export function ExamLobby() {
       );
 
       const examType = String(
-        exam?.eType ?? assignment?.exam_type ?? data?.exam_type ?? ""
-      ) || null;
+        exam?.eType ?? exam?.exam_type ?? assignment?.exam_type ?? data?.exam_type ?? ""
+      ).trim().toUpperCase() || null;
       setExamId(Number(exam?.eId ?? assignment?.exam_id ?? data?.exam_id ?? 0) || null);
       setExamInfo({
         title: String(title),
@@ -163,11 +163,20 @@ export function ExamLobby() {
     };
   }, []);
 
-  // Bỏ màn chờ: tự động vào thẳng làm bài cho MỌI loại đề (không kiểm tra thiết bị).
+  // THPT và IELTS tạo phiên qua API riêng, giữ đúng lượt của bài giao.
+  const dedicatedRoute = examInfo.examType === "THPT" ? "lam-bai-thpt"
+    : examInfo.examType === "IELTS" ? "lam-bai-ielts" : null;
+  const dedicatedStartUrl = dedicatedRoute && examId
+    ? `${STUDENT_BASE_PATH}/${dedicatedRoute}/${examId}?assignmentId=${assignmentId}`
+    : null;
+  const getSessionUrl = (sid: number) =>
+    examInfo.examType === "VSTEP" && examId
+      ? `${STUDENT_BASE_PATH}/lam-bai-vstep/${examId}?submissionId=${sid}`
+      : `${STUDENT_BASE_PATH}/lam-bai/${assignmentId}?autostart=1&submissionId=${sid}`;
   const autoStartedRef = useRef(false);
   const [autoStarting, setAutoStarting] = useState(false);
   useEffect(() => {
-    if (loadingExam || autoStartedRef.current || !assignmentId) return;
+    if (loadingExam || autoStartedRef.current || !assignmentId || !examId) return;
 
     autoStartedRef.current = true;
     setAutoStarting(true);
@@ -177,6 +186,10 @@ export function ExamLobby() {
         if (streamRef.current) {
           streamRef.current.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
+        }
+        if (dedicatedStartUrl) {
+          navigate(dedicatedStartUrl, { replace: true });
+          return;
         }
         const startRes: any = await studentApi.startTest(assignmentId);
         const sid = Number(startRes?.data?.data?.submissionId ?? 0);
@@ -189,19 +202,7 @@ export function ExamLobby() {
           try { await studentApi.reconnectTestWebsocket(sid); } catch { /* real-time optional */ }
         }
 
-        const typeStr = String(examInfo.examType ?? "").toUpperCase();
-        const titleStr = examInfo.title.toLowerCase();
-        const isIelts = typeStr === "IELTS" || titleStr.includes("ielts");
-        const isVstep = typeStr === "VSTEP" || titleStr.includes("vstep");
-        const routeId = examId ?? assignmentId;
-
-        if (isIelts) {
-          navigate(`${STUDENT_BASE_PATH}/lam-bai-ielts/${routeId}?submissionId=${sid}`, { replace: true });
-        } else if (isVstep) {
-          navigate(`${STUDENT_BASE_PATH}/lam-bai-vstep/${routeId}?submissionId=${sid}`, { replace: true });
-        } else {
-          navigate(`${STUDENT_BASE_PATH}/lam-bai/${assignmentId}?autostart=1&submissionId=${sid}`, { replace: true });
-        }
+        navigate(getSessionUrl(sid), { replace: true });
       } catch (err: any) {
         // Giữ autoStartedRef = true để không retry loop. User phải tự bấm lại nếu muốn thử lại.
         setAutoStarting(false);
@@ -209,7 +210,7 @@ export function ExamLobby() {
         setStatusMessage(msg);
       }
     })();
-  }, [loadingExam, examInfo.examType, examInfo.title, examId, assignmentId, navigate, t]);
+  }, [loadingExam, dedicatedStartUrl, examInfo.examType, examId, assignmentId, navigate, t]);
 
   const enableCamera = async () => {
     const cameraOk = await requestCameraOnly(false);
@@ -277,6 +278,10 @@ export function ExamLobby() {
       setStartingExam(true);
       setStatusMessage(t("student.examLobby.startingSession"));
 
+      if (dedicatedStartUrl) {
+        navigate(dedicatedStartUrl, { replace: true });
+        return;
+      }
       const startRes: any = await studentApi.startTest(assignmentId);
       const startData = startRes?.data?.data ?? {};
       const sid = Number(startData?.submissionId ?? 0);
@@ -291,15 +296,7 @@ export function ExamLobby() {
         try { await studentApi.reconnectTestWebsocket(sid); } catch { /* real-time optional */ }
       }
       setStatusMessage(t("student.examLobby.sessionConnected"));
-      const isVstep =
-        String(examInfo.examType ?? "").toUpperCase() === "VSTEP" ||
-        examInfo.title.toLowerCase().includes("vstep");
-      const routeId = isVstep && examId ? examId : assignmentId;
-      navigate(
-        isVstep
-          ? `${STUDENT_BASE_PATH}/lam-bai-vstep/${routeId}?submissionId=${sid}`
-          : `${STUDENT_BASE_PATH}/lam-bai/${assignmentId}?autostart=1&submissionId=${sid}`
-      );
+      navigate(getSessionUrl(sid));
     } catch {
       setStatusMessage(t("student.examLobby.sessionFailed"));
       alert(t("student.examLobby.alertSessionFailed"));

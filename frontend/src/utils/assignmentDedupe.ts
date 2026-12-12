@@ -19,6 +19,7 @@ export interface DedupableExam {
   examId: number;
   attemptsUsed?: number | null;
   attemptsAllowed?: number | null;
+  status?: string;
 }
 
 /**
@@ -28,6 +29,7 @@ export interface DedupableExam {
  * backend hiểu `taMax_attempt` ở ThptExamController::startSubmission.
  */
 function isExhausted(e: DedupableExam): boolean {
+  if (e.status === 'in_progress') return false;
   const allowed = e.attemptsAllowed ?? 0;
   if (allowed <= 0) return false;
   return (e.attemptsUsed ?? 0) >= allowed;
