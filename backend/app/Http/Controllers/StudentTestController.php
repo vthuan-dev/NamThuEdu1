@@ -3594,7 +3594,10 @@ class StudentTestController extends Controller
 
             if ($correctAnswer && $this->isCorrectAnswer($studentText, $correctAnswer->aContent)) {
                 $isCorrect = true;
-            } elseif (preg_match('/^[A-Ha-h]$/', $studentText)) {
+            } elseif (
+                in_array(str_replace('-', '_', $qType), ['multiple_choice', 'multiple_choice_group', 'mcq', 'single_choice'], true)
+                && preg_match('/^[A-Ha-h]$/', $studentText)
+            ) {
                 $letterIdx = ord(strtoupper($studentText)) - ord('A'); // A=0,B=1,…,H=7
                 // Prefer aOrder column if present, else fallback to insertion order (aId)
                 $firstAnswer = $question->answers->first();

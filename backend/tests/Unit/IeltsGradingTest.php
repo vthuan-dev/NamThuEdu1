@@ -36,6 +36,49 @@ class IeltsGradingTest extends TestCase
     }
 
     /** @test */
+    public function objective_answers_only_use_option_positions_for_multiple_choice_questions()
+    {
+        $teacher = $this->createTeacher();
+        $student = User::factory()->student()->create();
+        $exam = Exam::create([
+            'eTitle' => 'Objective answer type regression',
+            'eType' => 'IELTS', 'eSkill' => 'reading', 'eTeacher_id' => $teacher->uId,
+            'eDuration_minutes' => 20,
+        ]);
+        $submission = \App\Models\Submission::create([
+            'exam_id' => $exam->eId, 'user_id' => $student->uId,
+            'sStart_time' => now(), 'sStatus' => 'in_progress',
+        ]);
+        $cases = [
+            ['short_answer', 'qualified volunteers', 'a', false],
+            ['short_answer', 'qualified volunteers', 'QUALIFIED VOLUNTEERS', true],
+            ['form_completion', 'Miller', 'A', false],
+            ['note_completion', 'Maria', 'a', false],
+            ['matching', 'B', 'a', false],
+            ['matching', 'B', 'b', true],
+            ['matching_headings', 'iv', 'a', false],
+            ['multiple_choice', 'qualified volunteers', 'a', true],
+            ['multiple-choice', 'qualified volunteers', 'A', true],
+        ];
+        foreach ($cases as [$type, $correct, $response, $expected]) {
+            $question = Question::create([
+                'exam_id' => $exam->eId, 'qType' => $type, 'qSection' => 'reading',
+                'qContent' => 'Regression prompt', 'qPoints' => 1,
+            ]);
+            Answer::create([
+                'question_id' => $question->qId, 'aContent' => $correct, 'aIs_correct' => true,
+            ]);
+            $answer = SubmissionAnswer::create([
+                'submission_id' => $submission->sId,
+                'question_id' => $question->qId, 'saAnswer_text' => $response,
+            ]);
+            $this->controller->gradeAnswers(collect([$answer]), $exam->eId, true, ['essay', 'writing', 'speaking']);
+            $this->assertEquals($expected, $answer->fresh()->saIs_correct, "{$type}: {$response} versus {$correct}");
+            $this->assertEquals($expected ? 1 : 0, $answer->fresh()->saPoints_awarded);
+        }
+    }
+
+    /** @test */
     public function test_ielts_full_test_with_only_speaking_answered()
     {
         $teacher = $this->createTeacher();
