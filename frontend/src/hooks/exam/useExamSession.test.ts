@@ -107,6 +107,20 @@ describe('useExamSession', () => {
     expect(studentApi.submitTest).toHaveBeenCalled();
   });
 
+  it('lets the IELTS page own submission even when the shared timer has expired', async () => {
+    vi.mocked(studentApi.submitTest).mockResolvedValue({ data: { data: { submissionId: 1 } } } as any);
+    const { result } = renderHook(() => useExamSession({
+      ...defaultOpts,
+      examType: 'IELTS',
+      startedAtServer: new Date(Date.now() - 31 * 60_000).toISOString(),
+      enableAutoSubmitOnTimeout: false,
+    }));
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    expect(studentApi.submitTest).not.toHaveBeenCalled();
+    await act(async () => { await result.current.submit(); });
+    expect(studentApi.submitTest).toHaveBeenCalledWith(1);
+  });
+
   it('online/offline toggle', () => {
     const { result } = renderHook(() => useExamSession(defaultOpts));
     expect(result.current.online).toBe(true);

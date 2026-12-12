@@ -89,6 +89,8 @@ export interface UseExamSessionOptions {
   heartbeatMs?: number;
   /** Có gửi sendBeacon /auto-submit khi pagehide không (mặc định true). */
   enableAutoSubmitOnUnload?: boolean;
+  /** IELTS owns the skill timer in its page and submits after advancing skills. */
+  enableAutoSubmitOnTimeout?: boolean;
   /**
    * Hàm chuyển answer (raw) → DraftAnswer cho BE. Nếu không truyền, dùng
    * default serializer xử lý MCQ (number → answer_id), string → answer_text,
@@ -186,6 +188,7 @@ export function useExamSession(options: UseExamSessionOptions): UseExamSessionRe
     draftDebounceMs = DEFAULT_DRAFT_DEBOUNCE_MS,
     heartbeatMs = DEFAULT_HEARTBEAT_MS,
     enableAutoSubmitOnUnload = true,
+    enableAutoSubmitOnTimeout = true,
     serializeAnswerForServer,
     onAutoSubmitted,
     onSubmitted,
@@ -584,7 +587,7 @@ export function useExamSession(options: UseExamSessionOptions): UseExamSessionRe
         setWarningLevel('5min');
       }
 
-      if (remaining <= 0 && !submittedRef.current) {
+      if (enableAutoSubmitOnTimeout && remaining <= 0 && !submittedRef.current) {
         submittedRef.current = true;
         void doSubmit('timeout');
       }
@@ -594,7 +597,7 @@ export function useExamSession(options: UseExamSessionOptions): UseExamSessionRe
     return () => {
       if (tickTimerRef.current != null) window.clearInterval(tickTimerRef.current);
     };
-  }, [submissionId, doSubmit]);
+  }, [submissionId, doSubmit, enableAutoSubmitOnTimeout]);
 
   // ─── Heartbeat
   useEffect(() => {

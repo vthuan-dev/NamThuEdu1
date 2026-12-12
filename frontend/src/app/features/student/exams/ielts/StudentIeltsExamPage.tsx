@@ -309,6 +309,7 @@ export function StudentIeltsExamPage({ skill, fullTest = false }: StudentIeltsEx
     examType: 'IELTS',
     role: 'adults',
     enableAutoSubmitOnUnload: false,
+    enableAutoSubmitOnTimeout: false,
     serializeAnswerForServer: (qid, value) => {
       const questionId = Number(qid);
       if (!Number.isFinite(questionId) || value == null) return null;
