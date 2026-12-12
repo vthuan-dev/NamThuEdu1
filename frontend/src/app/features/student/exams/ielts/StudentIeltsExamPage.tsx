@@ -339,6 +339,8 @@ export function StudentIeltsExamPage({ skill, fullTest = false }: StudentIeltsEx
   const [forceSubmit, setForceSubmit] = useState(false);
   // Timeout flow — overlay "đang nộp tự động" + chống double trigger
   const [timeUp, setTimeUp] = useState(false);
+  const [dismissedSkillWarning, setDismissedSkillWarning] = useState(false);
+  useEffect(() => setDismissedSkillWarning(false), [currentSkill, submissionId]);
   const timeUpHandledRef = useRef(false);
   const leavePromptActiveRef = useRef(false);
   const sessionSetAnswerRef = useRef(session.setAnswer);
@@ -918,9 +920,13 @@ export function StudentIeltsExamPage({ skill, fullTest = false }: StudentIeltsEx
       <OfflineBanner online={session.online} pendingCount={session.pendingCount} />
       {!reviewMode && (
         <TimeWarningBanner
-          level={session.warningLevel}
-          onDismiss={session.dismissWarning}
-          timeRemaining={session.timeRemaining}
+          level={timeLeft <= 0 ? null
+            : timeLeft <= 10 ? "10sec"
+            : timeLeft <= 60 ? "1min"
+            : timeLeft <= 300 && !dismissedSkillWarning ? "5min"
+            : null}
+          onDismiss={() => setDismissedSkillWarning(true)}
+          timeRemaining={timeLeft}
         />
       )}
       <IeltsTopBar
