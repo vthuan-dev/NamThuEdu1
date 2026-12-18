@@ -465,6 +465,10 @@ export function StudentVstepExamPage() {
     fetchDetail
       .then((res: any) => {
         const data = res?.data?.data ?? res?.data;
+        if (!teacherMode && data?.answer_review_locked) {
+          navigate('/hoc-vien/ket-qua-vstep/' + reviewSubmissionId, { replace: true });
+          return;
+        }
         if (!data) return;
 
         // ─── IELTS exam: VSTEP page không thể render đúng (filter A/B/C/D drop

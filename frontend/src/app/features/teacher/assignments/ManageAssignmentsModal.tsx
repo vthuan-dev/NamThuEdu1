@@ -13,6 +13,7 @@ interface ExistingAssignment {
   taDeadline?: string | null;
   taStart_time?: string | null;
   taMax_attempt?: number | null;
+  taHide_answers_until_complete?: boolean;
   taNotify_before_minutes?: number | null;
   taInstructions?: string | null;
   completion_rate?: number;
@@ -70,6 +71,7 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
   const [fStart, setFStart] = useState("");
   const [fDeadline, setFDeadline] = useState("");
   const [fMaxAttempt, setFMaxAttempt] = useState(1);
+  const [fHideAnswers, setFHideAnswers] = useState(false);
   const [fNotify, setFNotify] = useState(30);
   const [fInstructions, setFInstructions] = useState("");
 
@@ -96,6 +98,7 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
     setFStart(toLocalInput(a.taStart_time));
     setFDeadline(toLocalInput(a.taDeadline));
     setFMaxAttempt(a.taMax_attempt ?? 1);
+    setFHideAnswers(a.taHide_answers_until_complete === true);
     setFNotify(a.taNotify_before_minutes ?? 0);
     setFInstructions(a.taInstructions ?? "");
   };
@@ -111,6 +114,7 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
         taStart_time: toBackend(fStart),
         taDeadline: toBackend(fDeadline),
         taMax_attempt: fMaxAttempt,
+        taHide_answers_until_complete: fHideAnswers,
         taNotify_before_minutes: fNotify || 0,
         taInstructions: fInstructions || null,
       });
@@ -245,6 +249,11 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                           </select>
                         </div>
                       </div>
+                      <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
+              <input type="checkbox" role="switch" checked={fHideAnswers} onChange={e => setFHideAnswers(e.target.checked)} className="mt-1 accent-indigo-600" />
+              <span><span className="block text-sm font-semibold text-slate-800">Ẩn đáp án khi còn lượt làm</span>
+              <span className="block text-xs text-slate-500">Hiện điểm và câu đúng/sai. Mở lời giải khi hết lượt hoặc hết hạn.</span></span>
+            </label>
                       <div className="space-y-1">
                         <label className={labelCls}>Hướng dẫn</label>
                         <textarea value={fInstructions} onChange={(e) => setFInstructions(e.target.value)} rows={2} className={inputCls} placeholder="Lời nhắn cho học viên..." />

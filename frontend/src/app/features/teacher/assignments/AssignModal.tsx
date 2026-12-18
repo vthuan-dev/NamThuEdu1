@@ -118,6 +118,7 @@ export function AssignModal({ open, exams, onClose, onAssigned }: AssignModalPro
   const [startTime, setStartTime] = useState("");
   const [deadline, setDeadline] = useState("");
   const [maxAttempts, setMaxAttempts] = useState(1);
+  const [hideAnswers, setHideAnswers] = useState(true);
   const [notifyBefore, setNotifyBefore] = useState(30);
   const [instructions, setInstructions] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -400,6 +401,7 @@ export function AssignModal({ open, exams, onClose, onAssigned }: AssignModalPro
       taNotify_before_minutes: notifyBefore || null,
       taInstructions: instructions || null,
       taMax_attempt: maxAttempts,
+            taHide_answers_until_complete: hideAnswers,
     };
 
     let ok = 0;
@@ -937,6 +939,11 @@ export function AssignModal({ open, exams, onClose, onAssigned }: AssignModalPro
               </div>
             </div>
 
+            <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
+              <input type="checkbox" role="switch" checked={hideAnswers} onChange={e => setHideAnswers(e.target.checked)} className="mt-1 accent-indigo-600" />
+              <span><span className="block text-sm font-semibold text-slate-800">Ẩn đáp án khi còn lượt làm</span>
+              <span className="block text-xs text-slate-500">Hiện điểm và câu đúng/sai. Mở lời giải khi hết lượt hoặc hết hạn.</span></span>
+            </label>
             {/* Lời nhắn */}
             <div className="space-y-1.5">
               <label className={`${labelCls} flex items-center gap-1.5`}>

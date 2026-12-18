@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from '../exams/LockedAnswerReview';
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -127,6 +128,8 @@ export function AnswerReview() {
       activeBtn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
     }
   }, [currentQuestion]);
+
+  if (rawData?.answer_review_locked && rawData.review_summary) return <LockedAnswerReview summary={rawData.review_summary} />;
 
   if (isLoading || shouldRedirect) {
     return (

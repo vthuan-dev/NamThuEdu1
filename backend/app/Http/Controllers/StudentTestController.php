@@ -319,6 +319,10 @@ class StudentTestController extends Controller
             // Add alias for frontend compatibility
             $question->qPassage = $question->qPassage_text;
             $question->qSkill = $question->qSkill ?? $question->qSection;
+            $question->qData = \App\Services\StudentAnswerReview::studentQuestionConfig($question->qData ?? []);
+            $question->kids_task_config = \App\Services\StudentAnswerReview::studentQuestionConfig($question->kids_task_config ?? []);
+            $question->makeHidden(['qExplanation']);
+
 
             // Hide correct answers
             $question->answers->each(function ($answer) {
@@ -497,6 +501,10 @@ class StudentTestController extends Controller
             // Add alias for frontend compatibility
             $question->qPassage = $question->qPassage_text;
             $question->qSkill = $question->qSkill ?? $question->qSection;
+            $question->qData = \App\Services\StudentAnswerReview::studentQuestionConfig($question->qData ?? []);
+            $question->kids_task_config = \App\Services\StudentAnswerReview::studentQuestionConfig($question->kids_task_config ?? []);
+            $question->makeHidden(['qExplanation']);
+
 
             // Hide correct answers from students
             $question->answers->each(function ($answer) {
@@ -1310,6 +1318,11 @@ class StudentTestController extends Controller
 
             $sub->setAttribute('stats', $stats);
             $sub->unsetRelation('answers');
+            // History needs metadata and scores only; full snapshots contain keys.
+            $sub->makeHidden(['submission_payload', 'sTeacher_feedback']);
+            $metadata = json_decode($sub->sGemini_feedback ?? '{}', true) ?: [];
+            $sub->setAttribute('sGemini_feedback', array_intersect_key($metadata, array_flip(['vstep_scores', 'ielts_scores', 'scores'])));
+            $sub->exam->makeHidden(['thpt_config', 'ielts_config']);
             return $sub;
         });
 
@@ -1365,6 +1378,11 @@ class StudentTestController extends Controller
                 'status' => 'error',
                 'message' => 'Không tìm thấy bài làm.'
             ], 404);
+        }
+
+        $review = app(\App\Services\StudentAnswerReview::class);
+        if ($review->locked($user, (int) $submission->exam_id, $submission)) {
+            return response()->json(['status' => 'success', 'data' => $review->restrictedDetail($submission)]);
         }
 
         $isVstep = in_array(strtoupper($submission->exam->eType ?? ''), ['VSTEP', 'IELTS']);
@@ -1538,6 +1556,10 @@ class StudentTestController extends Controller
             // Add alias for frontend compatibility
             $question->qPassage = $question->qPassage_text;
             $question->qSkill = $question->qSkill ?? $question->qSection;
+            $question->qData = \App\Services\StudentAnswerReview::studentQuestionConfig($question->qData ?? []);
+            $question->kids_task_config = \App\Services\StudentAnswerReview::studentQuestionConfig($question->kids_task_config ?? []);
+            $question->makeHidden(['qExplanation']);
+
 
             // Hide correct answers
             $question->answers->each(function ($answer) {
@@ -1671,6 +1693,11 @@ class StudentTestController extends Controller
                 'status' => 'error',
                 'message' => 'Bạn chỉ có thể xem đáp án sau khi nộp bài.'
             ], 403);
+        }
+
+        $review = app(\App\Services\StudentAnswerReview::class);
+        if ($review->locked($user, (int) $submission->exam_id, $submission)) {
+            return response()->json(['status' => 'success', 'data' => $review->restrictedDetail($submission)]);
         }
 
         // Tạo dữ liệu chi tiết với đáp án đúng và giải thích
@@ -3699,6 +3726,10 @@ class StudentTestController extends Controller
         $exam->questions->each(function ($question) {
             $question->qPassage = $question->qPassage_text;
             $question->qSkill = $question->qSkill ?? $question->qSection;
+            $question->qData = \App\Services\StudentAnswerReview::studentQuestionConfig($question->qData ?? []);
+            $question->kids_task_config = \App\Services\StudentAnswerReview::studentQuestionConfig($question->kids_task_config ?? []);
+            $question->makeHidden(['qExplanation']);
+
             $question->answers->each(function ($answer) {
                 unset($answer->aIs_correct);
             });
@@ -4900,7 +4931,7 @@ class StudentTestController extends Controller
 
         $extraData = $includeAnswer
             ? $qData
-            : array_diff_key($qData, ['correct_answer' => 1]);
+            : array_diff_key($qData, array_flip(['correct_answer', 'correct_answers', 'correctAnswer', 'answer', 'explanation', 'accepted_answers']));
 
         $res = [
             'qId' => $q->qId,

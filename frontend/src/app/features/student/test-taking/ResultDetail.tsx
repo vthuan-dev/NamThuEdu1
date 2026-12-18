@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from '../exams/LockedAnswerReview';
 import { useParams, useNavigate, Link } from "react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -139,6 +140,8 @@ export function ResultDetail({ modalSubmissionId }: { modalSubmissionId?: number
       grade = { label: "Chờ chấm", color: "#64748B", bg: "#F1F5F9", border: "#E2E8F0" };
     }
   }
+
+  if (submission?.answer_review_locked && submission.review_summary) return <LockedAnswerReview summary={submission.review_summary} />;
 
   if (isLoading) {
     return (

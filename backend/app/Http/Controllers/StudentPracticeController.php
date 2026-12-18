@@ -104,6 +104,10 @@ class StudentPracticeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Không tìm thấy chủ đề luyện tập.'], 404);
         }
 
+        if (app(\App\Services\StudentAnswerReview::class)->locked($user, (int) $session->ps_exam_id)) {
+            return response()->json(['status' => 'error', 'message' => 'Đề này đang được giao và chưa mở đáp án. Vui lòng làm bài được giao.'], 403);
+        }
+
         $eType = $session->exam->eType;
         if (in_array($eType, ['VSTEP', 'IELTS']) && $user->age_group !== 'adults') {
             return response()->json(['status' => 'error', 'message' => 'Chủ đề này chỉ dành cho học viên trưởng thành.'], 403);
@@ -169,6 +173,10 @@ class StudentPracticeController extends Controller
 
         if (!$session || !$session->exam) {
             return response()->json(['status' => 'error', 'message' => 'Không tìm thấy chủ đề luyện tập.'], 404);
+        }
+
+        if (app(\App\Services\StudentAnswerReview::class)->locked($user, (int) $session->ps_exam_id)) {
+            return response()->json(['status' => 'error', 'message' => 'Đề này đang được giao và chưa mở đáp án. Vui lòng làm bài được giao.'], 403);
         }
 
         $submission = Submission::create([
@@ -267,6 +275,10 @@ class StudentPracticeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Không tìm thấy bài luyện tập.'], 404);
         }
 
+        if (app(\App\Services\StudentAnswerReview::class)->locked($user, (int) $session->ps_exam_id)) {
+            return response()->json(['status' => 'error', 'message' => 'Đề này đang được giao và chưa mở đáp án. Vui lòng làm bài được giao.'], 403);
+        }
+
         if ($session->exam) {
             $eType = $session->exam->eType;
             // VSTEP / IELTS chỉ dành cho adults
@@ -322,6 +334,10 @@ class StudentPracticeController extends Controller
 
         if (!$session || !$session->exam) {
             return response()->json(['status' => 'error', 'message' => 'Không tìm thấy bài luyện tập.'], 404);
+        }
+
+        if (app(\App\Services\StudentAnswerReview::class)->locked($user, (int) $session->ps_exam_id)) {
+            return response()->json(['status' => 'error', 'message' => 'Đề này đang được giao và chưa mở đáp án. Vui lòng làm bài được giao.'], 403);
         }
 
         $eType = $session->exam->eType;
@@ -542,6 +558,12 @@ class StudentPracticeController extends Controller
             ->orderBy('sStart_time', 'desc')
             ->paginate($request->input('per_page', 20));
 
+        $submissions->getCollection()->each(function ($submission) {
+            $submission->makeHidden(['submission_payload', 'sGemini_feedback', 'sTeacher_feedback']);
+            if ($submission->exam) {
+                $submission->exam->makeHidden(['thpt_config', 'ielts_config']);
+            }
+        });
         return response()->json(['status' => 'success', 'data' => $submissions]);
     }
 
@@ -571,6 +593,10 @@ class StudentPracticeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Bài chưa được nộp.'], 400);
         }
 
+        $review = app(\App\Services\StudentAnswerReview::class);
+        if ($review->locked($user, (int) $submission->exam_id, $submission)) {
+            return response()->json(['status' => 'success', 'data' => $review->restrictedDetail($submission)]);
+        }
         $isGraded = $submission->sStatus === 'graded';
 
         // Map câu trả lời của học viên vào từng câu hỏi

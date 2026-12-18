@@ -86,6 +86,7 @@ export function CreateAssignment() {
   const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
   const [deadline, setDeadline] = useState("");
   const [maxAttempts, setMaxAttempts] = useState(1);
+  const [hideAnswers, setHideAnswers] = useState(true);
   const [examSearch, setExamSearch] = useState("");
   const [targetSearch, setTargetSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -193,6 +194,7 @@ export function CreateAssignment() {
             taTarget_id: Number(targetId),
             taDeadline: deadline,
             taMax_attempt: maxAttempts,
+            taHide_answers_until_complete: hideAnswers,
           })
         )
       );
@@ -501,6 +503,11 @@ export function CreateAssignment() {
                     ))}
                   </div>
                 </div>
+            <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
+              <input type="checkbox" role="switch" checked={hideAnswers} onChange={e => setHideAnswers(e.target.checked)} className="mt-1 accent-indigo-600" />
+              <span><span className="block text-sm font-semibold text-slate-800">Ẩn đáp án khi còn lượt làm</span>
+              <span className="block text-xs text-slate-500">Hiện điểm và câu đúng/sai. Mở lời giải khi hết lượt hoặc hết hạn.</span></span>
+            </label>
                 {error && (
                   <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}

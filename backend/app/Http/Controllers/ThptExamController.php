@@ -805,10 +805,10 @@ class ThptExamController extends Controller
                 'data' => [
                     'submission_id' => $existing->sId,
                     'sStart_time' => $existing->sStart_time,
-                    'submission_payload' => $existingPayload ?: new \stdClass(),
+                    'submission_payload' => $this->studentSessionPayload($existingPayload),
                     'resumed' => true,
                     // Trả snapshot config để student tiếp tục với đúng version đã start
-                    'exam_snapshot' => $existingPayload['exam_snapshot'] ?? null,
+                    'exam_snapshot' => $this->studentSessionPayload($existingPayload)['exam_snapshot'] ?? null,
                     'duration_minutes' => $durationMin,
                     'time_remaining_seconds' => $remainingSec,
                     'deadline_at' => $existingPayload['timer_deadline_at']
@@ -908,7 +908,7 @@ class ThptExamController extends Controller
             'data' => [
                 'submission_id' => $submission->sId,
                 'sStart_time' => $submission->sStart_time,
-                'submission_payload' => $submission->submission_payload,
+                'submission_payload' => $this->studentSessionPayload($submission->submission_payload ?? []),
                 'resumed' => false,
                 'duration_minutes' => $durationMinNew,
                 'time_remaining_seconds' => $durationMinNew * 60,
@@ -1267,6 +1267,11 @@ class ThptExamController extends Controller
             }
         }
 
+        $review = app(\App\Services\StudentAnswerReview::class);
+        if ($review->locked($user, (int) $submission->exam_id, $submission)) {
+            return response()->json(['status' => 'success', 'data' => $review->restrictedDetail($submission, $result)]);
+        }
+
         // Bản ghi âm phần Nói (để học viên nghe lại khi xem kết quả).
         $rawFeedback = json_decode($submission->sGemini_feedback ?? '{}', true) ?: [];
         $speakingAudio = $rawFeedback['speaking_audio'] ?? [];
@@ -1616,6 +1621,16 @@ class ThptExamController extends Controller
     /**
      * Strip đáp án + giải thích khỏi config trước khi gửi cho học viên.
      */
+    private function studentSessionPayload(array $payload): array
+    {
+        if (isset($payload['exam_snapshot']['config'])) {
+            $payload['exam_snapshot']['config'] = $this->stripAnswers($payload['exam_snapshot']['config']);
+        }
+        unset($payload['result'], $payload['teacher_overrides']);
+
+        return $payload;
+    }
+
     private function stripAnswers(array $config): array
     {
         $sections = $config['sections'] ?? [];

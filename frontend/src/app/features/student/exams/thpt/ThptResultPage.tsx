@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from '../LockedAnswerReview';
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
@@ -67,6 +68,7 @@ export function ThptResultPage() {
   const { submissionId } = useParams<{ submissionId: string }>();
   const navigate = useNavigate();
 
+  const [lockedSummary, setLockedSummary] = useState<import("../LockedAnswerReview").ReviewSummary | null>(null);
   const [showIntro, setShowIntro] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setShowIntro(false), 3000);
@@ -273,6 +275,13 @@ export function ThptResultPage() {
         }
 
         // Luôn hiện kết quả khách quan ngay — KHÔNG chặn cả trang vì AI đang chấm.
+        if (data.answer_review_locked && data.review_summary) {
+          setLockedSummary(data.review_summary);
+          setLoading(false);
+          setError(null);
+          return;
+        }
+        setLockedSummary(null);
         setExamTitle(data.exam_title || 'Đề thi');
         setAnswers(data.answers || {});
         setResult(data.result || null);
@@ -360,6 +369,8 @@ export function ThptResultPage() {
   }, [submissionId]);
 
   if (showIntro) return <ResultIntroScreen />;
+
+  if (lockedSummary) return <LockedAnswerReview summary={lockedSummary} />;
 
   if (loading) {
     return (

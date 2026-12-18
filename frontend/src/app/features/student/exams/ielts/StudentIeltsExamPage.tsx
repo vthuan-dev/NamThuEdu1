@@ -464,6 +464,10 @@ export function StudentIeltsExamPage({ skill, fullTest = false }: StudentIeltsEx
         const res = await studentApi.getSubmissionDetail(reviewSubmissionId);
         if (cancelled) return;
         const data = (res as any)?.data?.data ?? (res as any)?.data;
+        if (data?.answer_review_locked) {
+          navigate('/hoc-vien/ket-qua-ielts/' + reviewSubmissionId, { replace: true });
+          return;
+        }
         if (!data) return;
 
         // Pre-fill text completion answers + build saIs_correct map

@@ -29,6 +29,7 @@ class TestAssignment extends Model
         'taNotified_at',
         'taInstructions',
         'taMax_attempt',
+        'taHide_answers_until_complete',
         'taIs_public',
         'taCreated_at',
     ];
@@ -39,6 +40,7 @@ class TestAssignment extends Model
         'taNotified_at' => 'datetime',
         'taNotify_before_minutes' => 'integer',
         'taIs_public' => 'boolean',
+        'taHide_answers_until_complete' => 'boolean',
         'taCreated_at' => 'datetime',
     ];
 

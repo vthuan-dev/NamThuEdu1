@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from '../exams/LockedAnswerReview';
 import { useParams, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, XCircle, Clock, Loader2 } from 'lucide-react';
@@ -27,6 +28,8 @@ export function KidsAnswerReview() {
     : rawItems && typeof rawItems === 'object'
       ? Object.values(rawItems)
       : [];
+
+  if (raw?.answer_review_locked && raw.review_summary) return <LockedAnswerReview summary={raw.review_summary} />;
 
   if (isLoading) {
     return (

@@ -57,6 +57,9 @@ describe('ManageAssignmentsModal — sửa yêu cầu bài đã giao (bug #1)', 
     // Đổi số lần làm 1 → 3
     const maxAttemptInput = screen.getByDisplayValue('1') as HTMLInputElement;
     fireEvent.change(maxAttemptInput, { target: { value: '3' } });
+    const answerLock = screen.getByRole('switch', { name: /Ẩn đáp án khi còn lượt làm/i });
+    expect(answerLock).not.toBeChecked();
+    fireEvent.click(answerLock);
 
     // Lưu
     fireEvent.click(screen.getByRole('button', { name: /Lưu/i }));
@@ -65,6 +68,7 @@ describe('ManageAssignmentsModal — sửa yêu cầu bài đã giao (bug #1)', 
     const [url, payload] = mockApi.put.mock.calls[0];
     expect(url).toBe('/teacher/assignments/77');
     expect(payload.taMax_attempt).toBe(3);
+    expect(payload.taHide_answers_until_complete).toBe(true);
     expect(payload.taInstructions).toBe('cũ');
     // Sau khi lưu thì reload danh sách
     await waitFor(() => expect(mockApi.get).toHaveBeenCalledTimes(2));

@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from '../exams/LockedAnswerReview';
 /**
  * KidsResult — Trang xem điểm vui vẻ cho trẻ 6-12 (Cambridge YL)
  *
@@ -127,6 +128,8 @@ export function KidsResult() {
       activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [activeQIdx]);
+
+  if (sub?.answer_review_locked && sub.review_summary) return <LockedAnswerReview summary={sub.review_summary} />;
 
   if (isLoading) {
     return (

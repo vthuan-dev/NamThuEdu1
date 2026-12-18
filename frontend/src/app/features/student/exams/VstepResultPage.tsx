@@ -1,3 +1,4 @@
+import { LockedAnswerReview } from './LockedAnswerReview';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -458,6 +459,8 @@ export function VstepResultPage() {
 
   // ── Loading / error ────────────────────────────────────────────────────────
   if (showIntro) return <ResultIntroScreen isIelts={pathname.includes("ielts")} />;
+
+  if (raw?.answer_review_locked && raw.review_summary) return <LockedAnswerReview summary={raw.review_summary} />;
 
   if (isLoading) {
     return (

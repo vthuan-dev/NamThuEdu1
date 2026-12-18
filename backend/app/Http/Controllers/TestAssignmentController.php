@@ -124,6 +124,7 @@ class TestAssignmentController extends Controller
             'taNotify_before_minutes' => 'nullable|integer|min:0|max:10080',
             'taInstructions' => 'nullable|string|max:2000',
             'taMax_attempt' => 'nullable|integer|min:1',
+            'taHide_answers_until_complete' => 'sometimes|boolean',
             'taIs_public' => 'nullable|boolean',
         ]);
 
@@ -217,6 +218,7 @@ class TestAssignmentController extends Controller
             'taNotify_before_minutes' => $request->taNotify_before_minutes,
             'taInstructions' => $request->taInstructions,
             'taMax_attempt' => $request->taMax_attempt ?? 1,
+            'taHide_answers_until_complete' => $request->boolean('taHide_answers_until_complete', true),
             'taIs_public' => $request->taIs_public ?? false,
             'taCreated_at' => now(),
         ]);
@@ -427,6 +429,7 @@ class TestAssignmentController extends Controller
             'taNotify_before_minutes' => 'nullable|integer|min:0|max:10080',
             'taInstructions'          => 'nullable|string|max:2000',
             'taMax_attempt'           => 'nullable|integer|min:1',
+            'taHide_answers_until_complete' => 'sometimes|boolean',
             'taIs_public'             => 'nullable|boolean',
         ]);
 
@@ -454,6 +457,9 @@ class TestAssignmentController extends Controller
         }
         if ($request->has('taMax_attempt')) {
             $assignment->taMax_attempt = $request->taMax_attempt;
+        }
+        if ($request->has('taHide_answers_until_complete')) {
+            $assignment->taHide_answers_until_complete = $request->boolean('taHide_answers_until_complete');
         }
         if ($request->has('taIs_public')) {
             $assignment->taIs_public = $request->boolean('taIs_public');
@@ -726,6 +732,7 @@ class TestAssignmentController extends Controller
                 'taNotify_before_minutes' => 'nullable|integer|min:0|max:10080',
                 'taInstructions'   => 'nullable|string|max:2000',
                 'taMax_attempt'    => 'nullable|integer|min:1',
+                'taHide_answers_until_complete' => 'sometimes|boolean',
                 'taIs_public'      => 'nullable|boolean',
             ]);
 
@@ -841,6 +848,7 @@ class TestAssignmentController extends Controller
                         'taNotify_before_minutes' => $request->taNotify_before_minutes,
                         'taInstructions' => $request->taInstructions,
                         'taMax_attempt'  => $request->taMax_attempt ?? 1,
+                        'taHide_answers_until_complete' => $request->boolean('taHide_answers_until_complete', true),
                         'taIs_public'    => $request->taIs_public ?? false,
                         'taCreated_at'   => now(),
                     ]);
