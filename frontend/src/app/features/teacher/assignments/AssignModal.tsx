@@ -196,6 +196,7 @@ export function AssignModal({ open, exams, onClose, onAssigned }: AssignModalPro
       setStartTime("");
       setDeadline("");
       setMaxAttempts(1);
+      setHideAnswers(true);
       setNotifyBefore(30);
       setInstructions("");
     }
