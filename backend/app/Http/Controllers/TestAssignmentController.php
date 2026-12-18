@@ -314,13 +314,29 @@ class TestAssignmentController extends Controller
         $assignments = $query->orderBy('taCreated_at', 'desc')->get();
 
         // Bổ sung target_name + thống kê hoàn thành cho mỗi assignment.
-        $assignments->transform(function ($assignment) {
+        $includeStudentAttempts = $request->filled('exam_id');
+        $assignments->transform(function ($assignment) use ($includeStudentAttempts) {
             $targetStudents = $this->getTargetStudents($assignment);
             $totalStudents = $targetStudents->count();
 
             $submissions = \App\Models\Submission::where('assignment_id', $assignment->taId)
                 ->whereIn('user_id', $targetStudents->pluck('uId'))
                 ->get();
+
+            $completedStatuses = ['submitted', 'graded', 'auto_submitted', 'grading_subjective', 'partially_graded', 'ai_graded'];
+            if ($includeStudentAttempts) {
+                $submissionsByStudent = $submissions->groupBy('user_id');
+                $studentAttempts = $targetStudents->map(function ($student) use ($submissionsByStudent, $completedStatuses) {
+                    $attempts = $submissionsByStudent->get($student->uId, collect());
+                    return [
+                        'student_id' => $student->uId,
+                        'student_name' => $student->uName,
+                        'attempts_used' => $attempts->count(),
+                        'attempts_submitted' => $attempts->whereIn('sStatus', $completedStatuses)->count(),
+                    ];
+                })->values();
+                $assignment->setAttribute('student_attempts', $studentAttempts);
+            }
 
             $completedCount = $submissions->whereIn('sStatus', [
                 'submitted', 'graded', 'auto_submitted',

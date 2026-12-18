@@ -73,4 +73,18 @@ describe('ManageAssignmentsModal — sửa yêu cầu bài đã giao (bug #1)', 
     // Sau khi lưu thì reload danh sách
     await waitFor(() => expect(mockApi.get).toHaveBeenCalledTimes(2));
   });
+
+  it('shows used, submitted and remaining attempts on a student assignment, including edit mode', async () => {
+    mockApi.get.mockResolvedValue({ data: { data: [{
+      taId: 77, taTarget_type: 'student', taTarget_id: 5, target_name: 'Nguyễn Văn A',
+      taDeadline: '2026-12-31T23:59:00', taMax_attempt: 5,
+      student_attempts: [{ student_id: 5, student_name: 'Nguyễn Văn A', attempts_used: 2, attempts_submitted: 2 }],
+    }] } });
+    render(<ManageAssignmentsModal open examId={555} examTitle="Đề THPT" onClose={() => {}} />);
+    expect(await screen.findByText('Đã dùng 2/5 lượt')).toBeInTheDocument();
+    expect(screen.getByText(/Đã nộp 2/)).toBeInTheDocument();
+    expect(screen.getByText(/Còn 3 lượt/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sửa/i }));
+    expect(screen.getByText('Đã dùng 2/5 lượt')).toBeInTheDocument();
+  });
 });

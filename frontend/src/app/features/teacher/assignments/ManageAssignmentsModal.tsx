@@ -19,6 +19,28 @@ interface ExistingAssignment {
   completion_rate?: number;
   total_students?: number;
   completed_students?: number;
+  student_attempts?: StudentAttempts[];
+}
+
+interface StudentAttempts {
+  student_id: number;
+  student_name: string;
+  attempts_used: number;
+  attempts_submitted: number;
+}
+
+function AttemptUsage({ usage, limit }: { usage: StudentAttempts; limit?: number | null }) {
+  const allowed = Number(limit ?? 0);
+  const remaining = Math.max(0, allowed - usage.attempts_used);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <span className="font-semibold text-indigo-700">Đã dùng {usage.attempts_used}{allowed > 0 ? `/${allowed}` : ''} lượt</span>
+      <span className="text-slate-500">· Đã nộp {usage.attempts_submitted}</span>
+      <span className={allowed > 0 && remaining === 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-700"}>
+        · {allowed > 0 ? `Còn ${remaining} lượt` : 'Không giới hạn'}
+      </span>
+    </div>
+  );
 }
 
 interface Props {
@@ -193,10 +215,14 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                         <p className="text-sm font-semibold text-slate-800 truncate">
                           {a.target_name ?? (a.taTarget_type === "class" ? `Lớp #${a.taTarget_id}` : `HV #${a.taTarget_id}`)}
                         </p>
-                        <p className="text-[11px] text-slate-400">
-                          {a.completed_students ?? 0}/{a.total_students ?? 0} đã nộp
-                          {a.taMax_attempt ? ` · ${a.taMax_attempt} lượt` : ""}
-                        </p>
+                        {a.taTarget_type === "student" && a.student_attempts?.[0] ? (
+                          <AttemptUsage usage={a.student_attempts[0]} limit={a.taMax_attempt} />
+                        ) : (
+                          <p className="text-[11px] text-slate-500">
+                            {a.completed_students ?? 0}/{a.total_students ?? 0} học viên đã nộp
+                            {a.taMax_attempt ? ` · Tối đa ${a.taMax_attempt} lượt/học viên` : ""}
+                          </p>
+                        )}
                       </div>
                     </div>
                     {!isEditing && (
@@ -217,6 +243,20 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                       </div>
                     )}
                   </div>
+
+                  {a.taTarget_type === "class" && !!a.student_attempts?.length && (
+                    <details className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                      <summary className="cursor-pointer text-xs font-semibold text-indigo-700">Xem lượt làm từng học viên ({a.student_attempts.length})</summary>
+                      <div className="mt-2 max-h-60 overflow-y-auto divide-y divide-slate-200">
+                        {a.student_attempts.map(usage => (
+                          <div key={usage.student_id} className="py-2 px-1">
+                            <div className="text-xs font-semibold text-slate-700 mb-1">{usage.student_name}</div>
+                            <AttemptUsage usage={usage} limit={a.taMax_attempt} />
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
 
                   {!isEditing ? (
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">

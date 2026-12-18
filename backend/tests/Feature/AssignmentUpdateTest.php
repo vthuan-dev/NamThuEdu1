@@ -6,6 +6,7 @@ use Tests\TestCase;
 use App\Models\User;
 use App\Models\Exam;
 use App\Models\TestAssignment;
+use App\Models\Submission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -58,6 +59,44 @@ class AssignmentUpdateTest extends TestCase
             'taIs_public' => false,
             'taCreated_at' => now(),
         ]);
+    }
+
+    public function test_assignment_modal_counts_attempts_per_student_and_per_assignment(): void
+    {
+        $assignment = $this->makeAssignment();
+        $assignment->update(['taMax_attempt' => 5]);
+        $older = $assignment->replicate();
+        $older->save();
+        foreach (['graded', 'auto_submitted', 'in_progress'] as $index => $status) {
+            Submission::create([
+                'exam_id' => $assignment->exam_id, 'user_id' => $assignment->taTarget_id,
+                'assignment_id' => $assignment->taId, 'sAttempt' => $index + 1, 'sStatus' => $status,
+                'sStart_time' => now(), 'sSubmit_time' => $status === 'in_progress' ? null : now(),
+            ]);
+        }
+        Submission::create([
+            'exam_id' => $assignment->exam_id, 'user_id' => $assignment->taTarget_id,
+            'assignment_id' => $older->taId, 'sAttempt' => 1, 'sStatus' => 'graded',
+            'sStart_time' => now(), 'sSubmit_time' => now(),
+        ]);
+        $items = collect($this->withHeaders($this->teacherHeader())->getJson('/api/teacher/assignments?exam_id='.$assignment->exam_id)->assertOk()->json('data'))->keyBy('taId');
+        $this->assertSame(3, $items[$assignment->taId]['student_attempts'][0]['attempts_used']);
+        $this->assertSame(2, $items[$assignment->taId]['student_attempts'][0]['attempts_submitted']);
+        $this->assertSame(1, $items[$older->taId]['student_attempts'][0]['attempts_used']);
+    }
+
+    public function test_class_assignment_includes_each_students_attempt_count(): void
+    {
+        $assignment = $this->makeAssignment();
+        $class = \App\Models\Classes::factory()->create(['cTeacher_id' => $this->teacher->uId]);
+        $first = User::findOrFail($assignment->taTarget_id);
+        $first->update(['class_id' => $class->cId]);
+        $second = User::factory()->create(['uRole' => 'student', 'class_id' => $class->cId]);
+        $assignment->update(['taTarget_type' => 'class', 'taTarget_id' => $class->cId, 'taMax_attempt' => 5]);
+        Submission::create(['exam_id' => $assignment->exam_id, 'user_id' => $first->uId, 'assignment_id' => $assignment->taId, 'sStatus' => 'graded', 'sStart_time' => now(), 'sSubmit_time' => now(), 'sAttempt' => 1]);
+        $rows = collect($this->withHeaders($this->teacherHeader())->getJson('/api/teacher/assignments?exam_id='.$assignment->exam_id)->assertOk()->json('data.0.student_attempts'))->keyBy('student_id');
+        $this->assertSame(1, $rows[$first->uId]['attempts_used']);
+        $this->assertSame(0, $rows[$second->uId]['attempts_used']);
     }
 
     /** @test */
