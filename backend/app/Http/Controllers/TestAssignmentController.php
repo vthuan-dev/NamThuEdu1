@@ -444,7 +444,7 @@ class TestAssignmentController extends Controller
             'taStart_time'            => 'nullable|date',
             'taNotify_before_minutes' => 'nullable|integer|min:0|max:10080',
             'taInstructions'          => 'nullable|string|max:2000',
-            'taMax_attempt'           => 'nullable|integer|min:1',
+            'taMax_attempt'           => 'sometimes|required|integer|min:1|max:2147483647',
             'taHide_answers_until_complete' => 'sometimes|boolean',
             'taIs_public'             => 'nullable|boolean',
         ]);
@@ -455,6 +455,23 @@ class TestAssignmentController extends Controller
                 'message' => 'Dữ liệu không hợp lệ.',
                 'errors' => $validator->errors()
             ], 400);
+        }
+
+        if ($request->has('taMax_attempt') && (int) $request->taMax_attempt !== (int) $assignment->taMax_attempt) {
+            // The limit is a total per student. Completed and active sessions
+            // both consume an attempt, so never reduce below the largest usage.
+            $largestUsage = (int) \App\Models\Submission::where('assignment_id', $assignment->taId)
+                ->whereIn('user_id', $this->getTargetStudents($assignment)->pluck('uId'))
+                ->selectRaw('COUNT(*) as attempts_used')
+                ->groupBy('user_id')
+                ->orderByDesc('attempts_used')
+                ->value('attempts_used');
+            if ((int) $request->taMax_attempt < $largestUsage) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Số lượt tối đa không thể thấp hơn {$largestUsage} lượt đã sử dụng.",
+                ], 422);
+            }
         }
 
         if ($request->has('taDeadline')) {

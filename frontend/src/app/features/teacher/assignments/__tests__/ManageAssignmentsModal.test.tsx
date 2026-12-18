@@ -86,5 +86,11 @@ describe('ManageAssignmentsModal — sửa yêu cầu bài đã giao (bug #1)', 
     expect(screen.getByText(/Còn 3 lượt/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Sửa/i }));
     expect(screen.getByText('Đã dùng 2/5 lượt')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '1' } });
+    expect(screen.getByText('Không thể thấp hơn 2 lượt đã dùng.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu/i })).toBeDisabled();
+    fireEvent.change(screen.getByDisplayValue('1'), { target: { value: '4' } });
+    expect(screen.getByText('Sau khi lưu: còn 2 lượt.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu/i })).toBeEnabled();
   });
 });

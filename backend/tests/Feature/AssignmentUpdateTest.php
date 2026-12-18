@@ -99,6 +99,25 @@ class AssignmentUpdateTest extends TestCase
         $this->assertSame(0, $rows[$second->uId]['attempts_used']);
     }
 
+    public function test_teacher_cannot_reduce_the_total_below_attempts_already_started_or_set_null(): void
+    {
+        $assignment = $this->makeAssignment();
+        $assignment->update(['taMax_attempt' => 5]);
+        foreach (['graded', 'in_progress'] as $index => $status) {
+            Submission::create(['exam_id' => $assignment->exam_id, 'user_id' => $assignment->taTarget_id, 'assignment_id' => $assignment->taId, 'sStatus' => $status, 'sStart_time' => now(), 'sAttempt' => $index + 1]);
+        }
+        $url = '/api/teacher/assignments/'.$assignment->taId;
+        $this->withHeaders($this->teacherHeader())->putJson($url, ['taMax_attempt' => 1])->assertStatus(422);
+        $this->withHeaders($this->teacherHeader())->putJson($url, ['taMax_attempt' => null])->assertStatus(400);
+        $this->assertEquals(5, $assignment->fresh()->taMax_attempt);
+        $this->withHeaders($this->teacherHeader())->putJson($url, ['taMax_attempt' => 2])->assertOk();
+        $this->assertEquals(2, $assignment->fresh()->taMax_attempt);
+        $this->assertEquals(2, Submission::where('assignment_id', $assignment->taId)->count());
+        $this->assertDatabaseHas('submissions', ['assignment_id' => $assignment->taId, 'sStatus' => 'in_progress']);
+        $this->withHeaders($this->teacherHeader())->putJson($url, ['taMax_attempt' => 5])->assertOk();
+        $this->assertEquals(5, $assignment->fresh()->taMax_attempt);
+    }
+
     /** @test */
     public function teacher_can_update_assignment_requirements()
     {

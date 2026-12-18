@@ -43,6 +43,10 @@ function AttemptUsage({ usage, limit }: { usage: StudentAttempts; limit?: number
   );
 }
 
+function minimumAttemptLimit(assignment: ExistingAssignment): number {
+  return Math.max(1, ...(assignment.student_attempts ?? []).map(usage => usage.attempts_used));
+}
+
 interface Props {
   open: boolean;
   examId: number;
@@ -126,6 +130,16 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
   };
 
   const save = async (id: number) => {
+    const current = items.find(item => item.taId === id);
+    const min = current ? minimumAttemptLimit(current) : 1;
+    if (!Number.isInteger(fMaxAttempt) || fMaxAttempt < 1 || fMaxAttempt > 2147483647) {
+      toast.warning("Số lần làm phải là số nguyên dương hợp lệ.");
+      return;
+    }
+    if (current && fMaxAttempt !== current.taMax_attempt && fMaxAttempt < min) {
+      toast.warning(`Số lượt tối đa không thể thấp hơn ${min} lượt đã sử dụng.`);
+      return;
+    }
     if (fStart && fDeadline && new Date(fDeadline).getTime() <= new Date(fStart).getTime()) {
       toast.warning("Hạn chót phải sau thời điểm mở làm bài.");
       return;
@@ -204,6 +218,8 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
           ) : (
             items.map((a) => {
               const isEditing = editingId === a.taId;
+              const minAttempts = minimumAttemptLimit(a);
+              const invalidAttemptChange = fMaxAttempt !== a.taMax_attempt && fMaxAttempt < minAttempts;
               return (
                 <div key={a.taId} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -279,8 +295,13 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                           <input type="datetime-local" value={fDeadline} onChange={(e) => setFDeadline(e.target.value)} className={inputCls} />
                         </div>
                         <div className="space-y-1">
-                          <label className={labelCls}>Số lần làm</label>
-                          <input type="number" min={1} value={fMaxAttempt} onChange={(e) => setFMaxAttempt(Math.max(1, Number(e.target.value) || 1))} className={inputCls} />
+                          <label className={labelCls}>Tổng số lượt được phép</label>
+                          <input type="number" min={minAttempts} max={2147483647} step={1} value={fMaxAttempt} onChange={(e) => setFMaxAttempt(Number(e.target.value))} className={inputCls} />
+                          <p className="text-[11px] text-slate-500">Tổng lượt, bao gồm lượt đã làm và đang làm.</p>
+                          {invalidAttemptChange && <p className="text-[11px] font-semibold text-rose-600">Không thể thấp hơn {minAttempts} lượt đã dùng.</p>}
+                          {a.taTarget_type === "student" && a.student_attempts?.[0] && !invalidAttemptChange && fMaxAttempt !== a.taMax_attempt && (
+                            <p className="text-[11px] font-semibold text-indigo-700">Sau khi lưu: còn {Math.max(0, fMaxAttempt - a.student_attempts[0].attempts_used)} lượt.</p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <label className={`${labelCls} flex items-center gap-1.5`}><Bell className="w-3.5 h-3.5 text-indigo-500" /> Nhắc trước</label>
@@ -289,6 +310,13 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                           </select>
                         </div>
                       </div>
+                      {fMaxAttempt !== a.taMax_attempt && fHideAnswers && !invalidAttemptChange && (
+                        <p className="text-xs text-amber-800 bg-amber-50 rounded-lg p-2">
+                          {fMaxAttempt > (a.taMax_attempt ?? 0)
+                            ? "Tăng lượt sẽ khóa lại đáp án nếu còn lượt. Học viên từng xem đáp án vẫn có thể nhớ đáp án cũ."
+                            : "Nếu hết lượt và không còn bài đang làm, học viên sẽ được xem đáp án của bài đã nộp."}
+                        </p>
+                      )}
                       <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
               <input type="checkbox" role="switch" checked={fHideAnswers} onChange={e => setFHideAnswers(e.target.checked)} className="mt-1 accent-indigo-600" />
               <span><span className="block text-sm font-semibold text-slate-800">Ẩn đáp án khi còn lượt làm</span>
@@ -302,7 +330,7 @@ export function ManageAssignmentsModal({ open, examId, examTitle, onClose }: Pro
                         <button onClick={() => setEditingId(null)} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors">Hủy</button>
                         <button
                           onClick={() => save(a.taId)}
-                          disabled={savingId === a.taId || !fDeadline}
+                          disabled={savingId === a.taId || !fDeadline || invalidAttemptChange || !Number.isInteger(fMaxAttempt) || fMaxAttempt < 1 || fMaxAttempt > 2147483647}
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                         >
                           {savingId === a.taId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Lưu
