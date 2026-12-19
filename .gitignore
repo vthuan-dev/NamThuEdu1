@@ -82,3 +82,21 @@ scratch/
 # package-lock.json
 # yarn.lock
 # composer.lock
+
+# Local documentation exports, QA evidence and generated artifacts
+/.tmp/
+/security-assessments/
+/frontend/e2e/.report/
+/frontend/e2e/screenshots/
+**/playwright-report/
+**/test-results/
+**/blob-report/
+/evidence/
+/reports/
+/artifacts/
+/*.pdf
+/*.doc
+/*.docx
+/*.zip
+*.backup
+*.bak
